@@ -9,40 +9,136 @@
 
 body { background: #f4f4f4; margin: 0; padding: 0; font-family: 'Roboto Condensed', sans-serif; }
 
-#sheet { width: var(--sheet-w); height: var(--sheet-h); background: white; position: relative; display: flex; align-items: center; justify-content: center; transform-origin: top center; box-shadow: 0 20px 50px rgba(0,0,0,0.15); }
+#sheet { 
+    width: var(--sheet-w); 
+    height: var(--sheet-h); 
+    background: white; 
+    position: relative; 
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+    transform-origin: top center; 
+    box-shadow: 0 20px 50px rgba(0,0,0,0.15); 
+}
 
-#project-strip { width: calc(var(--tray-width) + var(--front-width)); height: var(--height); display: flex; position: relative; overflow: hidden; outline: 1px dashed #ddd; }
+#project-strip { 
+    width: calc(var(--tray-width) + var(--front-width)); 
+    height: var(--height); 
+    display: flex; 
+    position: relative; 
+    overflow: hidden; 
+    outline: 1px dashed #ddd; 
+}
 
 .global-bg, .solid-bg { position: absolute; inset: 0; }
-.global-bg img { width: 100%; height: 100%; object-fit: cover; filter: blur(25px) brightness(0.6); transform: scale(1.1); }
+.global-bg img { 
+    width: 100%; 
+    height: 100%; 
+    object-fit: cover; 
+    filter: blur(25px) brightness(0.6); 
+    transform: scale(1.1); 
+}
 
 #tray-section { width: var(--tray-width); height: 100%; display: flex; position: relative; z-index: 10; }
-.spine { width: var(--spine-w); height: 100%; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; border-left: 1px solid rgba(255,255,255,0.15); border-right: 1px solid rgba(255,255,255,0.15); flex-shrink: 0; }
+
+.spine { 
+    width: var(--spine-w); 
+    height: 100%; 
+    position: relative; 
+    overflow: hidden; 
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+    writing-mode: vertical-rl; 
+    border-left: 1px solid rgba(255,255,255,0.15); 
+    border-right: 1px solid rgba(255,255,255,0.15); 
+    flex-shrink: 0; 
+}
+
 .spine-bg, .spine-solid { position: absolute; inset: 0; }
-.spine-bg { background-size: cover; background-position: center; filter: blur(8px) brightness(0.5); transform: scale(1.4); }
-.spine-text { font-family: var(--font-head); font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px; white-space: nowrap; z-index: 2; }
+.spine-bg { 
+    background-size: cover; 
+    background-position: center; 
+    filter: blur(8px) brightness(0.5); 
+    transform: scale(1.4); 
+}
+
+.spine-text { 
+    font-family: var(--font-head); 
+    font-size: 9px; 
+    text-transform: uppercase; 
+    letter-spacing: 1.5px; 
+    white-space: nowrap; 
+    z-index: 2; 
+    outline: none;
+}
+
 .spine.left .spine-text { transform: rotate(180deg); }
 
-#back-content { flex-grow: 1; padding: 10mm 6mm; display: flex; flex-direction: column; z-index: 10; text-shadow: 0 1px 10px rgba(0,0,0,0.5); }
-#front-section { width: var(--front-width); height: 100%; position: relative; z-index: 10; border-left: 1px dashed rgba(255,255,255,0.3); overflow: hidden; }
+#back-content { 
+    flex-grow: 1; 
+    padding: 10mm 6mm; 
+    display: flex; 
+    flex-direction: column; 
+    z-index: 10; 
+    text-shadow: 0 1px 10px rgba(0,0,0,0.5); 
+}
+
+#front-section { 
+    width: var(--front-width); 
+    height: 100%; 
+    position: relative; 
+    z-index: 10; 
+    border-left: 1px dashed rgba(255,255,255,0.3); 
+    overflow: hidden; 
+}
+
 #front-section img { width: 100%; height: 100%; object-fit: cover; }
 
-#placeholder { width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:#eee; color:#bbb; font-weight:bold; }
+#placeholder { 
+    width:100%; 
+    height:100%; 
+    display:flex; 
+    align-items:center; 
+    justify-content:center; 
+    background:#eee; 
+    color:#bbb; 
+    font-weight:bold; 
+}
 
 h1 { font-family: var(--font-head); font-size: 24pt; margin: 0; line-height: 0.9; text-transform: uppercase; }
 h2 { font-family: var(--font-body); font-size: 12pt; margin: 4px 0 15px 0; font-weight: 300; letter-spacing: 3px; text-transform: uppercase; opacity: 0.85; }
 
-#tracklist { flex-grow: 1; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; gap: 2px 20px; max-height: 70mm; font-size: 8.5pt; font-family: var(--font-body); }
-.track { display: flex; width: 100%; align-items: baseline; padding-bottom: 2px; margin-bottom: 2px; }
-.track.two-col { width: 48%; }
-.t-id { font-weight: 700; width: 22px; opacity: 0.6; }
-.t-title { flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 8px; }
-.t-time { opacity: 0.7; font-variant-numeric: tabular-nums; }
+.tracklist-container { 
+    flex-grow: 1; 
+    display: flex; 
+    flex-direction: column; 
+    flex-wrap: wrap; 
+    align-content: flex-start; 
+    gap: 2px 20px; 
+    max-height: 70mm; 
+    font-size: 8.5pt; 
+    font-family: var(--font-body); 
+}
 
-.footer { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.2); }
+.track-row { display: flex; align-items: baseline; padding-bottom: 2px; margin-bottom: 2px; transition: background 0.2s; }
+.track-row.two-col { width: 48%; }
+
+.footer { 
+    margin-top: auto; 
+    display: flex; 
+    justify-content: space-between; 
+    align-items: flex-end; 
+    padding-top: 8px; 
+    border-top: 1px solid rgba(255,255,255,0.2); 
+}
+
 .legal { font-size: 5pt; opacity: 0.5; width: 65%; text-align: justify; line-height: 1.2; text-transform: uppercase; }
 .cd-logo { font-weight:900; font-style:italic; font-size:10px; }
 .barcode { background: white; color: black; padding: 2px 6px; font-family: monospace; font-size: 8px; font-weight: bold; height: 12px; display: flex; align-items: center; margin-top: 3px; letter-spacing: 2px;}
+
+/* Custom Sortable Styles */
+.bg-white\/10 { background-color: rgba(255,255,255,0.1); }
 
 @media print {
     @page { size: A4 landscape; margin: 0; }
