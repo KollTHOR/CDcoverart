@@ -3,197 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>CD Maker V11 - Final Stable</title>
+    <title>Jewel Case Designer Pro</title>
+    <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Roboto+Condensed:wght@300;400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Courier+Prime:wght@400;700&family=Permanent+Marker&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            /* DIMENSIONS */
-            --height: 118mm;
-            --tray-width: 151mm;
-            --front-width: 120mm;
-            --spine-w: 6.5mm;
-            --sheet-w: 297mm;
-            --sheet-h: 210mm;
-
-            /* THEME */
-            --bg-body: #f4f4f4;
-            --bg-panel: #ffffff;
-            --text-main: #222222;
-        }
-
-        body { 
-            background: var(--bg-body); margin: 0; padding: 0; 
-            font-family: 'Roboto Condensed', sans-serif;
-            color: var(--text-main); display: flex; flex-direction: column; align-items: center;
-            min-height: 100vh;
-        }
-
-        /* --- CONTROLS --- */
-        #controls {
-            background: var(--bg-panel); padding: 30px; 
-            width: 75%; max-width: 900px; margin-top: 30px;
-            box-sizing: border-box; border: 1px solid #e0e0e0;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
-            display: flex; flex-direction: column; gap: 20px;
-            z-index: 100; border-radius: 4px;
-        }
-
-        .header {
-            display: flex; justify-content: space-between; align-items: center;
-            border-bottom: 2px solid #222; padding-bottom: 15px;
-        }
-        h3 { margin: 0; font-family: 'Oswald', sans-serif; text-transform: uppercase; font-size: 1.5rem; }
-        .status { font-size: 0.8rem; color: #888; font-weight: bold; }
-
-        .control-row { display: flex; gap: 15px; flex-wrap: wrap; }
-        
-        input[type="text"], select { 
-            padding: 15px; flex-grow: 1; font-size: 16px; 
-            border: 1px solid #ccc; background: #fafafa; 
-            outline: none; min-width: 150px; font-family: inherit;
-        }
-        select { cursor: pointer; flex-grow: 0; min-width: 200px; }
-        
-        button { 
-            padding: 15px 30px; font-size: 14px; background: #fff; color: #000; 
-            border: 2px solid #000; cursor: pointer; font-weight: 700; 
-            text-transform: uppercase; transition: all 0.2s; flex-shrink: 0;
-        }
-        button:hover { background: #000; color: #fff; }
-        button.print-btn { background: #000; color: #fff; width: 100%; }
-        button.print-btn:hover { background: #333; border-color: #333; }
-
-        .settings { 
-            display: flex; justify-content: space-between; align-items: center; 
-            padding-top: 10px; border-top: 1px solid #eee; flex-wrap: wrap; gap: 20px;
-        }
-        
-        .toggle-group { display: flex; gap: 20px; align-items: center; }
-        .radio-label { cursor: pointer; font-size: 14px; font-weight: bold; display: flex; align-items: center; gap: 8px; color: #666; }
-        input[type="radio"] { accent-color: black; transform: scale(1.2); cursor: pointer; }
-        input[type="radio"]:checked + span { color: #000; text-decoration: underline; }
-
-        .color-wrapper { display: flex; align-items: center; gap: 10px; border-left: 1px solid #ddd; padding-left: 20px; }
-        input[type="color"] { border: 1px solid #ccc; width: 40px; height: 40px; cursor: pointer; padding: 2px; background: white;}
-
-        .print-tip {
-            font-size: 13px; color: #d00; font-weight: bold; 
-            background: #ffe6e6; padding: 10px; border-radius: 4px; text-align: center;
-        }
-
-        /* --- PREVIEW --- */
-        #preview-wrapper {
-            flex-grow: 1; width: 100%;
-            display: flex; justify-content: center; align-items: flex-start;
-            padding: 40px 0; overflow: hidden; 
-        }
-
-        #sheet {
-            background: white; width: var(--sheet-w); height: var(--sheet-h);
-            display: flex; align-items: center; justify-content: center;
-            position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.15);
-            transform-origin: top center; flex-shrink: 0;
-        }
-
-        #project-strip {
-            display: flex; height: var(--height);
-            width: calc(var(--tray-width) + var(--front-width));
-            position: relative; outline: 1px dashed #ddd; overflow: hidden;
-            --font-head: 'Oswald', sans-serif;
-            --font-body: 'Roboto Condensed', sans-serif;
-        }
-
-        /* --- LAYERS --- */
-        .global-bg { position: absolute; inset: 0; z-index: 0; }
-        .global-bg img { width: 100%; height: 100%; object-fit: cover; filter: blur(25px) brightness(0.6); transform: scale(1.1); }
-        .solid-bg { position: absolute; inset: 0; z-index: 1; display: none; }
-
-        /* --- TRAY --- */
-        #tray-section { width: var(--tray-width); height: 100%; display: flex; position: relative; z-index: 10; color: white; }
-        
-        .spine {
-            /* Strict Spine Fix */
-            width: var(--spine-w); min-width: var(--spine-w); max-width: var(--spine-w);
-            flex-shrink: 0; height: 100%; 
-            position: relative; overflow: hidden;
-            display: flex; align-items: center; justify-content: center;
-            writing-mode: vertical-rl;
-            border-left: 1px solid rgba(255,255,255,0.15); border-right: 1px solid rgba(255,255,255,0.15);
-        }
-        
-        .spine-bg {
-            position: absolute; top:0; left:0; width: 100%; height: 100%;
-            background-size: cover; background-position: center; 
-            filter: blur(8px) brightness(0.5); transform: scale(1.4); z-index: -1;
-        }
-        .spine-solid {
-            position: absolute; top:0; left:0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.2); z-index: -1; display: none;
-        }
-
-        .spine-text { 
-            font-family: var(--font-head); font-size: 9px; line-height: 1;
-            text-transform: uppercase; letter-spacing: 1.5px; white-space: nowrap; z-index: 2;
-        }
-        .spine.left .spine-text { transform: rotate(180deg); }
-        
-        #back-content { flex-grow: 1; padding: 10mm 6mm; display: flex; flex-direction: column; text-shadow: 0 1px 10px rgba(0,0,0,0.5); }
-
-        /* --- FRONT --- */
-        #front-section { width: var(--front-width); height: 100%; position: relative; z-index: 10; border-left: 1px dashed rgba(255,255,255,0.3); overflow: hidden; }
-        #front-art { width: 100%; height: 100%; object-fit: cover; position: relative; z-index: 2; }
-
-        /* --- TYPOGRAPHY --- */
-        h1 { font-family: var(--font-head); font-size: 24pt; margin: 0; line-height: 0.9; text-transform: uppercase; letter-spacing: -0.5px; }
-        h2 { font-family: var(--font-body); font-size: 12pt; margin: 4px 0 15px 0; font-weight: 300; letter-spacing: 3px; text-transform: uppercase; opacity: 0.85; }
-
-        #tracklist { flex-grow: 1; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; gap: 2px 20px; max-height: 70mm; font-size: 8.5pt; font-family: var(--font-body); }
-        .track { display: flex; width: 100%; align-items: baseline; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 2px; margin-bottom: 2px; }
-        .track.two-col { width: 48%; }
-        .t-id { font-weight: 700; width: 22px; opacity: 0.6; font-size: 0.9em; }
-        .t-title { flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 8px; font-weight: 400; letter-spacing: 0.3px;}
-        .t-time { opacity: 0.7; font-variant-numeric: tabular-nums; font-size: 0.9em; font-weight: 300; }
-
-        .footer { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.2); font-family: var(--font-body); }
-        .legal { font-size: 5pt; opacity: 0.5; width: 65%; text-align: justify; line-height: 1.2; text-transform: uppercase; }
-        .barcode { background: white; color: black; padding: 2px 6px; font-family: monospace; font-size: 8px; font-weight: bold; height: 12px; display: flex; align-items: center; margin-top: 3px; letter-spacing: 2px;}
-
-        /* --- MOBILE --- */
-        @media (max-width: 768px) {
-            #controls { width: 95%; padding: 20px; margin-top: 10px; }
-            .header, .control-row, .settings { flex-direction: column; align-items: flex-start; gap: 15px; }
-            button, select { width: 100%; }
-            .color-wrapper { border: none; padding: 0; }
-        }
-
-        /* --- PRINT --- */
-        @media print {
-            @page { 
-                size: A4 landscape; 
-                margin: 0; 
-            }
-            html, body { 
-                background: white; margin: 0; padding: 0; 
-                width: 100%; height: 100%; overflow: hidden; 
-            }
-            #controls { display: none !important; }
-            #preview-wrapper { 
-                display: block; width: 100%; height: 100%; 
-                padding: 0; margin: 0; overflow: visible !important; 
-            }
-            #sheet { 
-                transform: none !important; 
-                margin: 0 !important; 
-                left: 0 !important; top: 0 !important; 
-                box-shadow: none; 
-                position: absolute;
-                /* Critical: Prevent internal page breaks */
-                page-break-inside: avoid;
-                break-inside: avoid;
-            }
-            * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        }
-    </style>
 </head>
 <body>
 
@@ -218,7 +30,7 @@
 
     <div class="settings">
         <div class="toggle-group">
-            <span style="font-size:12px; font-weight:bold; color:#888;">BACK:</span>
+            <span class="label-small">BACK:</span>
             <label class="radio-label">
                 <input type="radio" name="bgMode" id="modeBlur" checked onclick="toggleBg('blur')"> <span>Blur</span>
             </label>
@@ -228,7 +40,7 @@
         </div>
 
         <div class="toggle-group">
-            <span style="font-size:12px; font-weight:bold; color:#888;">SPINE:</span>
+            <span class="label-small">SPINE:</span>
             <label class="radio-label">
                 <input type="radio" name="spineMode" id="spineArt" checked onclick="toggleSpine('art')"> <span>Art</span>
             </label>
@@ -270,7 +82,7 @@
                     <div class="footer">
                         <div class="legal">&copy; <span id="year">2026</span> <span id="label">Label</span>. Warning: All rights reserved. Unauthorized duplication is a violation of applicable laws.</div>
                         <div style="text-align:right;">
-                            <div style="font-weight:900; font-style:italic; font-size:10px;">Compact Disc</div>
+                            <div class="cd-logo">Compact Disc</div>
                             <div class="barcode">||| |||| || |||</div>
                         </div>
                     </div>
@@ -285,186 +97,13 @@
 
             <div id="front-section">
                 <img id="front-art" src="" style="display:none;">
-                <div id="placeholder" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:#eee; color:#bbb; font-weight:bold; letter-spacing:1px;">NO COVER</div>
+                <div id="placeholder">NO COVER</div>
             </div>
 
         </div>
     </div>
 </div>
 
-<script>
-    let currentArtUrl = "";
-
-    function jsonp(url) {
-        return new Promise((resolve, reject) => {
-            const callbackName = 'jsonp_cb_' + Math.round(100000 * Math.random());
-            window[callbackName] = (data) => {
-                delete window[callbackName];
-                document.body.removeChild(script);
-                resolve(data);
-            };
-            const script = document.createElement('script');
-            const separator = url.indexOf('?') >= 0 ? '&' : '?';
-            script.src = url + separator + 'callback=' + callbackName;
-            script.onerror = () => {
-                delete window[callbackName];
-                document.body.removeChild(script);
-                reject(new Error('JSONP Request Failed'));
-            };
-            document.body.appendChild(script);
-        });
-    }
-
-    function scaleToFit() {
-        const sheet = document.getElementById('sheet');
-        const wrapper = document.getElementById('preview-wrapper');
-        const A4_WIDTH_PX = 1123; 
-        const screenWidth = wrapper.clientWidth - 40; 
-        let scale = screenWidth / A4_WIDTH_PX;
-        if(scale > 1) scale = 1; 
-
-        sheet.style.transform = `scale(${scale})`;
-        const A4_HEIGHT_PX = 794; 
-        wrapper.style.height = (A4_HEIGHT_PX * scale) + 'px';
-    }
-    window.addEventListener('load', scaleToFit);
-    window.addEventListener('resize', scaleToFit);
-
-    async function searchAlbum() {
-        const query = document.getElementById('query').value;
-        const status = document.getElementById('status-text');
-        
-        if(!query) return;
-        status.innerText = "SEARCHING...";
-
-        try {
-            const data = await jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=1`);
-            if(data.resultCount === 0) { 
-                alert("Album not found."); 
-                status.innerText = "NOT FOUND"; 
-                return; 
-            }
-            
-            const album = data.results[0];
-            currentArtUrl = album.artworkUrl100.replace('100x100bb', '1000x1000bb'); 
-
-            document.getElementById('bg-img').src = currentArtUrl;
-            document.getElementById('front-art').src = currentArtUrl;
-            document.getElementById('front-art').style.display = 'block';
-            document.getElementById('placeholder').style.display = 'none';
-            
-            document.getElementById('spine-bg-1').style.backgroundImage = `url(${currentArtUrl})`;
-            document.getElementById('spine-bg-2').style.backgroundImage = `url(${currentArtUrl})`;
-
-            document.getElementById('album-title').innerText = album.collectionName;
-            document.getElementById('artist-name').innerText = album.artistName;
-            document.getElementById('year').innerText = new Date(album.releaseDate).getFullYear();
-            document.getElementById('label').innerText = album.copyright || "Official Release";
-            
-            const sText = `${album.artistName}  —  ${album.collectionName}`;
-            document.getElementById('spine-1').innerText = sText;
-            document.getElementById('spine-2').innerText = sText;
-
-            const tData = await jsonp(`https://itunes.apple.com/lookup?id=${album.collectionId}&entity=song`);
-            const songs = tData.results.filter(x => x.wrapperType === 'track');
-
-            const list = document.getElementById('tracklist');
-            list.innerHTML = '';
-            const twoCol = songs.length > 12;
-
-            songs.forEach(song => {
-                const div = document.createElement('div');
-                div.className = twoCol ? 'track two-col' : 'track';
-                const ms = song.trackTimeMillis;
-                const min = Math.floor(ms/60000);
-                const sec = ((ms%60000)/1000).toFixed(0);
-                div.innerHTML = `<span class="t-id">${song.trackNumber}</span><span class="t-title">${song.trackName}</span><span class="t-time">${min}:${sec.padStart(2, '0')}</span>`;
-                list.appendChild(div);
-            });
-            status.innerText = "LOADED";
-            status.style.color = "green";
-
-        } catch(e) { 
-            console.error(e); 
-            status.innerText = "ERROR"; 
-            alert("Error fetching data.");
-        }
-    }
-
-    function changeFont() {
-        const val = document.getElementById('fontSelect').value;
-        const strip = document.getElementById('project-strip');
-        
-        if(val === 'modern') {
-            strip.style.setProperty('--font-head', "'Oswald', sans-serif");
-            strip.style.setProperty('--font-body', "'Roboto Condensed', sans-serif");
-        } else if (val === 'serif') {
-            strip.style.setProperty('--font-head', "'Playfair Display', serif");
-            strip.style.setProperty('--font-body', "'Playfair Display', serif");
-        } else if (val === 'mono') {
-            strip.style.setProperty('--font-head', "'Courier Prime', monospace");
-            strip.style.setProperty('--font-body', "'Courier Prime', monospace");
-        } else if (val === 'marker') {
-            strip.style.setProperty('--font-head', "'Permanent Marker', cursive");
-            strip.style.setProperty('--font-body', "'Roboto Condensed', sans-serif");
-        }
-    }
-
-    function toggleBg(mode) {
-        if(mode === 'blur') {
-            document.getElementById('bg-layer').style.display = 'block';
-            document.getElementById('solid-layer').style.display = 'none';
-            document.getElementById('tray-section').style.color = 'white';
-            document.getElementById('back-content').style.textShadow = '0 1px 10px rgba(0,0,0,0.5)';
-            const wBorder = 'rgba(255,255,255,0.2)';
-            document.querySelectorAll('.spine').forEach(s => { s.style.borderColor = wBorder; });
-            document.querySelectorAll('.track').forEach(t => t.style.borderBottomColor = 'rgba(255,255,255,0.1)');
-        } else {
-            document.getElementById('bg-layer').style.display = 'none';
-            document.getElementById('solid-layer').style.display = 'block';
-            updateColor(document.getElementById('picker').value);
-        }
-    }
-
-    function toggleSpine(mode) {
-        const artBgs = document.querySelectorAll('.spine-bg');
-        const solidBgs = document.querySelectorAll('.spine-solid');
-        if(mode === 'art') {
-            artBgs.forEach(el => el.style.display = 'block');
-            solidBgs.forEach(el => el.style.display = 'none');
-        } else {
-            artBgs.forEach(el => el.style.display = 'none');
-            solidBgs.forEach(el => el.style.display = 'block');
-        }
-    }
-
-    function updateColor(hex) {
-        if(!document.getElementById('modeColor').checked) {
-            document.getElementById('modeColor').checked = true;
-            toggleBg('color');
-        }
-        
-        document.getElementById('solid-layer').style.backgroundColor = hex;
-        
-        document.querySelectorAll('.spine-solid').forEach(el => {
-            el.style.backgroundColor = hex;
-            el.style.filter = "brightness(0.85)"; 
-        });
-
-        const r = parseInt(hex.substr(1,2),16);
-        const g = parseInt(hex.substr(3,2),16);
-        const b = parseInt(hex.substr(5,2),16);
-        const yiq = ((r*299)+(g*587)+(b*114))/1000;
-        const color = (yiq >= 128) ? 'black' : 'white';
-        
-        document.getElementById('tray-section').style.color = color;
-        document.getElementById('back-content').style.textShadow = 'none';
-        
-        const border = color === 'black' ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.2)';
-        document.querySelectorAll('.spine').forEach(s => s.style.borderColor = border);
-        document.querySelectorAll('.track').forEach(t => t.style.borderBottomColor = border);
-    }
-</script>
-
+<script src="script.js"></script>
 </body>
 </html>
