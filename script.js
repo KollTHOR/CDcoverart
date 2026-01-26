@@ -1,5 +1,9 @@
 let currentArtUrl = "";
+let allSearchResults = []; // Store all 200 results here
+let renderedCount = 0;     // Track how many we've shown
+const BATCH_SIZE = 20;     // How many to load per scroll
 
+// JSONP Helper
 function jsonp(url) {
     return new Promise((resolve, reject) => {
         const callbackName = 'jsonp_cb_' + Math.round(100000 * Math.random());
@@ -20,6 +24,7 @@ function jsonp(url) {
     });
 }
 
+// Auto-scaler
 function scaleToFit() {
     const sheet = document.getElementById('sheet');
     const wrapper = document.getElementById('preview-wrapper');
@@ -34,7 +39,20 @@ function scaleToFit() {
 window.addEventListener('load', scaleToFit);
 window.addEventListener('resize', scaleToFit);
 
-// --- CLICK OUTSIDE TO CLOSE DROPDOWN ---
+// --- SEARCH LOGIC ---
+
+// 1. Setup Scroll Listener on the Dropdown
+document.addEventListener('DOMContentLoaded', () => {
+    const resultsDiv = document.getElementById('search-results');
+    resultsDiv.addEventListener('scroll', () => {
+        // If scrolled to bottom (within 50px buffer)
+        if (resultsDiv.scrollTop + resultsDiv.clientHeight >= resultsDiv.scrollHeight - 50) {
+            renderNextBatch();
+        }
+    });
+});
+
+// 2. Click Outside to Close
 document.addEventListener('click', (e) => {
     const container = document.querySelector('.search-container');
     const results = document.getElementById('search-results');
@@ -51,8 +69,15 @@ async function searchAlbum() {
     if(!query) return;
     status.innerText = "SEARCHING...";
 
+    // Reset State
+    allSearchResults = [];
+    renderedCount = 0;
+    resultsDiv.scrollTop = 0;
+
     try {
-        const data = await jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=15`);
+        // Fetch MAX (200) results
+        const data = await jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=200`);
+        
         if(data.resultCount === 0) { 
             alert("No albums found."); 
             status.innerText = "NOT FOUND"; 
@@ -60,8 +85,13 @@ async function searchAlbum() {
             return; 
         }
 
-        renderDropdown(data.results);
-        status.innerText = "SELECT ALBUM";
+        // Store data globally and render first batch
+        allSearchResults = data.results;
+        resultsDiv.innerHTML = ''; // Clear old
+        renderNextBatch();         // Render first 20
+        
+        resultsDiv.classList.remove('hidden');
+        status.innerText = `FOUND ${data.resultCount} ALBUMS`;
 
     } catch(e) { 
         console.error(e); 
@@ -70,16 +100,22 @@ async function searchAlbum() {
     }
 }
 
-function renderDropdown(albums) {
+function renderNextBatch() {
+    // If we've already rendered everything, stop.
+    if (renderedCount >= allSearchResults.length) return;
+
     const resultsDiv = document.getElementById('search-results');
-    resultsDiv.innerHTML = '';
+    const fragment = document.createDocumentFragment(); // Efficient DOM insertion
     
-    albums.forEach(album => {
+    // Get next slice of albums
+    const nextBatch = allSearchResults.slice(renderedCount, renderedCount + BATCH_SIZE);
+
+    nextBatch.forEach(album => {
         const div = document.createElement('div');
         div.className = 'result-item';
-        div.onclick = () => selectAlbum(album); // Selection Logic
+        div.onclick = () => selectAlbum(album);
 
-        const art = album.artworkUrl100 || ''; // 100x100 is fine for thumbnail
+        const art = album.artworkUrl100 || ''; 
         const year = album.releaseDate ? new Date(album.releaseDate).getFullYear() : '';
         
         div.innerHTML = `
@@ -89,11 +125,14 @@ function renderDropdown(albums) {
                 <span class="result-artist">${album.artistName} (${year})</span>
             </div>
         `;
-        resultsDiv.appendChild(div);
+        fragment.appendChild(div);
     });
 
-    resultsDiv.classList.remove('hidden');
+    resultsDiv.appendChild(fragment);
+    renderedCount += nextBatch.length;
 }
+
+// --- SELECTION LOGIC ---
 
 async function selectAlbum(album) {
     document.getElementById('search-results').classList.add('hidden');
@@ -148,6 +187,8 @@ async function selectAlbum(album) {
         alert("Error loading details.");
     }
 }
+
+// --- DESIGN LOGIC ---
 
 function changeFont() {
     const val = document.getElementById('fontSelect').value;
@@ -206,11 +247,14 @@ function updateColor(hex) {
         el.style.backgroundColor = hex;
         el.style.filter = "brightness(0.85)"; 
     });
+    
+    // Contrast check
     const r = parseInt(hex.substr(1,2),16);
     const g = parseInt(hex.substr(3,2),16);
     const b = parseInt(hex.substr(5,2),16);
     const yiq = ((r*299)+(g*587)+(b*114))/1000;
     const color = (yiq >= 128) ? 'black' : 'white';
+    
     document.getElementById('tray-section').style.color = color;
     document.getElementById('back-content').style.textShadow = 'none';
     const border = color === 'black' ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.2)';
