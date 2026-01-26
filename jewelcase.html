@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mobile CD Maker (A4)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Roboto+Condensed:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* DIMENSIONS (Physical) */
+            --height: 118mm;
+            --tray-width: 151mm;
+            --front-width: 120mm;
+            --spine-w: 6.5mm;
+            
+            /* A4 Landscape */
+            --sheet-w: 297mm;
+            --sheet-h: 210mm;
+        }
+
+        body { 
+            background: #222; 
+            margin: 0; 
+            padding: 0; 
+            font-family: 'Roboto Condensed', sans-serif;
+            display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh;
+        }
+
+        /* --- CONTROLS (Mobile First) --- */
+        #controls {
+            background: white; 
+            padding: 20px; 
+            width: 100%; 
+            box-sizing: border-box;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            display: flex; flex-direction: column; gap: 15px;
+            z-index: 100;
+            position: relative;
+        }
+
+        h3 { margin: 0; text-align: center; color: #333; font-family: 'Oswald', sans-serif; text-transform: uppercase;}
+
+        .input-group { display: flex; gap: 10px; width: 100%; }
+        input[type="text"] { 
+            padding: 12px; flex-grow: 1; font-size: 16px; 
+            border: 2px solid #ddd; border-radius: 8px; 
+            -webkit-appearance: none;
+        }
+        
+        button { 
+            padding: 12px 20px; font-size: 16px; 
+            background: #007bff; color: white; border: none; border-radius: 8px; 
+            cursor: pointer; font-weight: bold; 
+            flex-shrink: 0;
+            touch-action: manipulation;
+        }
+        button:active { transform: scale(0.98); }
+        button.print-btn { background: #28a745; width: 100%; padding: 15px; font-size: 18px; margin-top: 5px; }
+        
+        .settings { 
+            display: flex; justify-content: space-between; align-items: center; 
+            background: #f5f5f5; padding: 10px; border-radius: 8px;
+        }
+        .toggle-group { display: flex; align-items: center; gap: 15px; }
+        input[type="radio"] { transform: scale(1.3); margin-right: 5px; }
+        label { font-size: 14px; color: #555; font-weight: bold; }
+        input[type="color"] { border: none; width: 50px; height: 40px; padding: 0; background: none; }
+
+        /* --- PREVIEW CONTAINER (Handles Scaling) --- */
+        #preview-wrapper {
+            flex-grow: 1;
+            width: 100%;
+            display: flex; justify-content: center; align-items: flex-start;
+            padding: 20px 0;
+            overflow: hidden; /* Hide the overflow from the scale transform */
+        }
+
+        /* --- SHEET (A4 Landscape) --- */
+        #sheet {
+            background: white;
+            width: var(--sheet-w);
+            height: var(--sheet-h);
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+            position: relative;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            /* Important: We scale this element via JS to fit mobile screen */
+            transform-origin: top center;
+            flex-shrink: 0;
+        }
+
+        /* --- THE PROJECT STRIP --- */
+        #project-strip {
+            display: flex;
+            height: var(--height);
+            width: calc(var(--tray-width) + var(--front-width));
+            position: relative;
+            border: 1px dashed #ccc;
+            overflow: hidden;
+        }
+
+        /* GLOBAL BACKGROUNDS */
+        .global-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; display: block; }
+        .global-bg img { width: 100%; height: 100%; object-fit: cover; filter: blur(20px) brightness(0.5); transform: scale(1.1); }
+        .solid-bg { position: absolute; top:0; left:0; width:100%; height:100%; z-index: 1; display: none; }
+
+        /* TRAY CARD */
+        #tray-section { width: var(--tray-width); height: 100%; display: flex; position: relative; z-index: 10; color: white; }
+        .spine {
+            width: var(--spine-w); height: 100%;
+            background: rgba(0,0,0,0.2);
+            display: flex; align-items: center; justify-content: center;
+            writing-mode: vertical-rl;
+            border-left: 1px solid rgba(255,255,255,0.15);
+            border-right: 1px solid rgba(255,255,255,0.15);
+        }
+        .spine-text { font-family: 'Oswald', sans-serif; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
+        .spine.left .spine-text { transform: rotate(180deg); }
+
+        #back-content { flex-grow: 1; padding: 10mm 6mm; display: flex; flex-direction: column; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+
+        /* FRONT COVER */
+        #front-section { width: var(--front-width); height: 100%; position: relative; z-index: 10; border-left: 1px dashed rgba(255,255,255,0.5); overflow: hidden; }
+        #front-art { width: 100%; height: 100%; object-fit: cover; position: relative; z-index: 2; }
+
+        /* TYPOGRAPHY */
+        h1 { font-family: 'Oswald', sans-serif; font-size: 22pt; margin: 0; line-height: 0.9; text-transform: uppercase; }
+        h2 { font-family: 'Roboto Condensed', sans-serif; font-size: 11pt; margin: 2px 0 12px 0; font-weight: 300; letter-spacing: 3px; text-transform: uppercase; opacity: 0.9; }
+
+        #tracklist { flex-grow: 1; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; gap: 2px 15px; max-height: 70mm; font-size: 8pt; }
+        .track { display: flex; width: 100%; align-items: baseline; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 1px; margin-bottom: 1px; }
+        .track.two-col { width: 48%; }
+        .t-id { font-weight: bold; width: 20px; opacity: 0.6; }
+        .t-title { flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 5px; font-weight: 400;}
+        .t-time { opacity: 0.8; font-variant-numeric: tabular-nums; font-size: 0.9em; }
+
+        .footer { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.3); }
+        .legal { font-size: 5pt; opacity: 0.6; width: 60%; text-align: justify; line-height: 1.1; }
+        .barcode { background: white; color: black; padding: 2px 5px; font-family: monospace; font-size: 8px; font-weight: bold; height: 12px; display: flex; align-items: center; margin-top: 2px;}
+
+        /* PRINT SETTINGS */
+        @media print {
+            @page { size: A4 landscape; margin: 0; }
+            body { background: white; height: auto; display: block; }
+            #controls { display: none; }
+            #preview-wrapper { display: block; padding: 0; width: auto; height: auto; }
+            #sheet { box-shadow: none; margin: 0; transform: none !important; width: 297mm; height: 210mm; }
+            * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="controls">
+    <h3>💿 Mobile Jewel Case Maker</h3>
+    <div class="input-group">
+        <input type="text" id="query" placeholder="Album Name" onkeydown="if(event.key==='Enter') searchAlbum()">
+        <button onclick="searchAlbum()">Search</button>
+    </div>
+
+    <div class="settings">
+        <div class="toggle-group">
+            <input type="radio" name="bgMode" id="modeBlur" checked onclick="toggleBg('blur')"> <label for="modeBlur">Blur</label>
+            <input type="radio" name="bgMode" id="modeColor" onclick="toggleBg('color')"> <label for="modeColor">Solid</label>
+        </div>
+        <input type="color" id="picker" value="#000000" oninput="updateColor(this.value)">
+    </div>
+
+    <button class="print-btn" onclick="window.print()">🖨️ Print Project</button>
+</div>
+
+<div id="preview-wrapper">
+    <div id="sheet">
+        <div id="project-strip">
+            
+            <div class="global-bg" id="bg-layer"><img id="bg-img" src=""></div>
+            <div class="solid-bg" id="solid-layer"></div>
+
+            <div id="tray-section">
+                <div class="spine left"><div class="spine-text" id="spine-1"></div></div>
+                <div id="back-content">
+                    <h1 id="album-title">ALBUM TITLE</h1>
+                    <h2 id="artist-name">ARTIST NAME</h2>
+                    <div id="tracklist"></div>
+                    <div class="footer">
+                        <div class="legal">&copy; <span id="year">2026</span> <span id="label">Label</span>. Warning: All rights reserved. Unauthorized duplication is a violation of applicable laws.</div>
+                        <div style="text-align:right;">
+                            <div style="font-weight:900; font-style:italic; font-size:10px;">Compact Disc</div>
+                            <div class="barcode">||| |||| || |||</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="spine right"><div class="spine-text" id="spine-2"></div></div>
+            </div>
+
+            <div id="front-section">
+                <img id="front-art" src="" style="display:none;">
+                <div id="placeholder" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:#eee; color:#999;">Front Cover</div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- MOBILE SCALING LOGIC ---
+    function scaleToFit() {
+        const sheet = document.getElementById('sheet');
+        const wrapper = document.getElementById('preview-wrapper');
+        
+        // Physical width of A4 in pixels at 96dpi is approx 1123px
+        const A4_WIDTH_PX = 1123; 
+        const screenWidth = wrapper.clientWidth - 40; // 20px padding each side
+
+        // Calculate scale ratio
+        let scale = screenWidth / A4_WIDTH_PX;
+        if(scale > 1) scale = 1; // Don't scale up on huge screens
+
+        sheet.style.transform = `scale(${scale})`;
+        
+        // Adjust height of wrapper so the scaled element doesn't leave huge whitespace
+        const A4_HEIGHT_PX = 794; 
+        wrapper.style.height = (A4_HEIGHT_PX * scale) + 'px';
+    }
+
+    // Run scaling on load and resize
+    window.addEventListener('load', scaleToFit);
+    window.addEventListener('resize', scaleToFit);
+
+    // --- APP LOGIC ---
+    async function searchAlbum() {
+        const query = document.getElementById('query').value;
+        if(!query) return;
+        const btn = document.querySelector('button');
+        btn.innerText = "Loading...";
+
+        try {
+            const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=1`);
+            const data = await res.json();
+            if(data.resultCount === 0) { alert("Not found"); btn.innerText = "Search"; return; }
+            
+            const album = data.results[0];
+            const artUrl = album.artworkUrl100.replace('100x100bb', '1000x1000bb'); 
+
+            document.getElementById('bg-img').src = artUrl;
+            document.getElementById('front-art').src = artUrl;
+            document.getElementById('front-art').style.display = 'block';
+            document.getElementById('placeholder').style.display = 'none';
+
+            document.getElementById('album-title').innerText = album.collectionName;
+            document.getElementById('artist-name').innerText = album.artistName;
+            document.getElementById('year').innerText = new Date(album.releaseDate).getFullYear();
+            document.getElementById('label').innerText = album.copyright || "Official Release";
+            
+            const sText = `${album.artistName}  —  ${album.collectionName}`;
+            document.getElementById('spine-1').innerText = sText;
+            document.getElementById('spine-2').innerText = sText;
+
+            const tRes = await fetch(`https://itunes.apple.com/lookup?id=${album.collectionId}&entity=song`);
+            const tData = await tRes.json();
+            const songs = tData.results.filter(x => x.wrapperType === 'track');
+
+            const list = document.getElementById('tracklist');
+            list.innerHTML = '';
+            const twoCol = songs.length > 12;
+
+            songs.forEach(song => {
+                const div = document.createElement('div');
+                div.className = twoCol ? 'track two-col' : 'track';
+                const ms = song.trackTimeMillis;
+                const min = Math.floor(ms/60000);
+                const sec = ((ms%60000)/1000).toFixed(0);
+                
+                div.innerHTML = `<span class="t-id">${song.trackNumber}</span><span class="t-title">${song.trackName}</span><span class="t-time">${min}:${sec.padStart(2, '0')}</span>`;
+                list.appendChild(div);
+            });
+        } catch(e) { console.error(e); alert("Error"); }
+        btn.innerText = "Search";
+    }
+
+    function toggleBg(mode) {
+        if(mode === 'blur') {
+            document.getElementById('bg-layer').style.display = 'block';
+            document.getElementById('solid-layer').style.display = 'none';
+            document.getElementById('tray-section').style.color = 'white';
+            document.getElementById('back-content').style.textShadow = '0 1px 4px rgba(0,0,0,0.8)';
+            const wBorder = 'rgba(255,255,255,0.2)';
+            document.querySelectorAll('.spine').forEach(s => { s.style.background = 'rgba(0,0,0,0.2)'; s.style.borderColor = wBorder; });
+            document.querySelectorAll('.track').forEach(t => t.style.borderBottomColor = 'rgba(255,255,255,0.1)');
+        } else {
+            document.getElementById('bg-layer').style.display = 'none';
+            document.getElementById('solid-layer').style.display = 'block';
+            updateColor(document.getElementById('picker').value);
+        }
+    }
+
+    function updateColor(hex) {
+        if(!document.getElementById('modeColor').checked) {
+            document.getElementById('modeColor').checked = true;
+            toggleBg('color');
+        }
+        document.getElementById('solid-layer').style.backgroundColor = hex;
+        
+        const r = parseInt(hex.substr(1,2),16);
+        const g = parseInt(hex.substr(3,2),16);
+        const b = parseInt(hex.substr(5,2),16);
+        const yiq = ((r*299)+(g*587)+(b*114))/1000;
+        const color = (yiq >= 128) ? 'black' : 'white';
+        
+        document.getElementById('tray-section').style.color = color;
+        document.getElementById('back-content').style.textShadow = 'none';
+        
+        const border = color === 'black' ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.2)';
+        document.querySelectorAll('.spine').forEach(s => {
+            s.style.background = (color==='black')?'rgba(255,255,255,0.3)':'rgba(0,0,0,0.2)';
+            s.style.borderColor = border;
+        });
+        document.querySelectorAll('.track').forEach(t => t.style.borderBottomColor = border);
+    }
+</script>
+
+</body>
+</html>
