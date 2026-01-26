@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>CD Maker V10 - Mobile Print Fix</title>
+    <title>CD Maker V11 - Final Stable</title>
     <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Roboto+Condensed:wght@300;400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Courier+Prime:wght@400;700&family=Permanent+Marker&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -12,7 +12,6 @@
             --tray-width: 151mm;
             --front-width: 120mm;
             --spine-w: 6.5mm;
-            
             --sheet-w: 297mm;
             --sheet-h: 210mm;
 
@@ -71,13 +70,18 @@
         
         .toggle-group { display: flex; gap: 20px; align-items: center; }
         .radio-label { cursor: pointer; font-size: 14px; font-weight: bold; display: flex; align-items: center; gap: 8px; color: #666; }
-        input[type="radio"], input[type="checkbox"] { accent-color: black; transform: scale(1.2); cursor: pointer; }
-        input[type="radio"]:checked + span, input[type="checkbox"]:checked + span { color: #000; text-decoration: underline; }
+        input[type="radio"] { accent-color: black; transform: scale(1.2); cursor: pointer; }
+        input[type="radio"]:checked + span { color: #000; text-decoration: underline; }
 
         .color-wrapper { display: flex; align-items: center; gap: 10px; border-left: 1px solid #ddd; padding-left: 20px; }
         input[type="color"] { border: 1px solid #ccc; width: 40px; height: 40px; cursor: pointer; padding: 2px; background: white;}
 
-        /* --- PREVIEW WRAPPER --- */
+        .print-tip {
+            font-size: 13px; color: #d00; font-weight: bold; 
+            background: #ffe6e6; padding: 10px; border-radius: 4px; text-align: center;
+        }
+
+        /* --- PREVIEW --- */
         #preview-wrapper {
             flex-grow: 1; width: 100%;
             display: flex; justify-content: center; align-items: flex-start;
@@ -89,12 +93,6 @@
             display: flex; align-items: center; justify-content: center;
             position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.15);
             transform-origin: top center; flex-shrink: 0;
-            transition: transform 0.3s ease;
-        }
-
-        /* Helper class to rotate sheet for portrait printing */
-        #sheet.rotated-print {
-            /* We don't rotate here in CSS for preview, we handle it in print media or transform logic */
         }
 
         #project-strip {
@@ -114,6 +112,7 @@
         #tray-section { width: var(--tray-width); height: 100%; display: flex; position: relative; z-index: 10; color: white; }
         
         .spine {
+            /* Strict Spine Fix */
             width: var(--spine-w); min-width: var(--spine-w); max-width: var(--spine-w);
             flex-shrink: 0; height: 100%; 
             position: relative; overflow: hidden;
@@ -127,7 +126,6 @@
             background-size: cover; background-position: center; 
             filter: blur(8px) brightness(0.5); transform: scale(1.4); z-index: -1;
         }
-        
         .spine-solid {
             position: absolute; top:0; left:0; width: 100%; height: 100%;
             background: rgba(0,0,0,0.2); z-index: -1; display: none;
@@ -168,12 +166,13 @@
             .color-wrapper { border: none; padding: 0; }
         }
 
-        /* --- PRINT FIXES --- */
+        /* --- PRINT --- */
         @media print {
-            /* Default: Try Landscape */
-            @page { size: A4 landscape; margin: 0; }
-            
-            body, html { 
+            @page { 
+                size: A4 landscape; 
+                margin: 0; 
+            }
+            html, body { 
                 background: white; margin: 0; padding: 0; 
                 width: 100%; height: 100%; overflow: hidden; 
             }
@@ -182,30 +181,16 @@
                 display: block; width: 100%; height: 100%; 
                 padding: 0; margin: 0; overflow: visible !important; 
             }
-            
             #sheet { 
-                box-shadow: none; position: absolute; left: 0; top: 0;
-            }
-
-            /* NUCLEAR OPTION: If user checked "Rotate for Print", we apply a transform 
-               that forces the image to fit onto a PORTRAIT page sideways.
-            */
-            body.force-rotate #sheet {
-                /* Rotate 90deg, swap dimensions */
-                width: 297mm !important;
-                height: 210mm !important;
-                transform-origin: top left;
-                transform: rotate(90deg) translateY(-210mm) !important;
-                /* Reset margins just in case */
-                top: 0; left: 0;
-            }
-
-            /* If NOT rotating, ensure standard landscape settings */
-            body:not(.force-rotate) #sheet {
                 transform: none !important; 
-                width: 297mm; height: 210mm;
+                margin: 0 !important; 
+                left: 0 !important; top: 0 !important; 
+                box-shadow: none; 
+                position: absolute;
+                /* Critical: Prevent internal page breaks */
+                page-break-inside: avoid;
+                break-inside: avoid;
             }
-
             * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
     </style>
@@ -257,10 +242,8 @@
         </div>
     </div>
     
-    <div style="background:#f0f0f0; padding:15px; border-radius:4px; border:1px solid #ddd; display:flex; gap:10px; align-items:center;">
-        <input type="checkbox" id="rotatePrint" onchange="toggleRotatePrint(this.checked)">
-        <span style="font-size:14px; font-weight:bold; color:#d00;">Rotate for Mobile Print?</span>
-        <span style="font-size:11px; color:#555;">(Check this if your phone cuts off the image)</span>
+    <div class="print-tip">
+        ⚠ MOBILE USERS: Ensure "Landscape" & "Paper Size: A4" are selected in your printer options.
     </div>
 
     <button class="print-btn" onclick="window.print()">Print Project</button>
@@ -311,14 +294,6 @@
 
 <script>
     let currentArtUrl = "";
-
-    function toggleRotatePrint(checked) {
-        if(checked) {
-            document.body.classList.add('force-rotate');
-        } else {
-            document.body.classList.remove('force-rotate');
-        }
-    }
 
     function jsonp(url) {
         return new Promise((resolve, reject) => {
