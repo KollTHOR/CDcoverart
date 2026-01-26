@@ -1,6 +1,5 @@
 let currentArtUrl = "";
 
-// JSONP Helper for CORS-free fetching
 function jsonp(url) {
     return new Promise((resolve, reject) => {
         const callbackName = 'jsonp_cb_' + Math.round(100000 * Math.random());
@@ -21,7 +20,6 @@ function jsonp(url) {
     });
 }
 
-// Auto-scaler for responsive preview
 function scaleToFit() {
     const sheet = document.getElementById('sheet');
     const wrapper = document.getElementById('preview-wrapper');
@@ -29,32 +27,80 @@ function scaleToFit() {
     const screenWidth = wrapper.clientWidth - 40; 
     let scale = screenWidth / A4_WIDTH_PX;
     if(scale > 1) scale = 1; 
-
     sheet.style.transform = `scale(${scale})`;
-    // Adjust height of container to match scaled element
     const A4_HEIGHT_PX = 794; 
     wrapper.style.height = (A4_HEIGHT_PX * scale) + 'px';
 }
 window.addEventListener('load', scaleToFit);
 window.addEventListener('resize', scaleToFit);
 
-// Main Search Function
+// --- CLICK OUTSIDE TO CLOSE DROPDOWN ---
+document.addEventListener('click', (e) => {
+    const container = document.querySelector('.search-container');
+    const results = document.getElementById('search-results');
+    if (!container.contains(e.target)) {
+        results.classList.add('hidden');
+    }
+});
+
 async function searchAlbum() {
     const query = document.getElementById('query').value;
     const status = document.getElementById('status-text');
+    const resultsDiv = document.getElementById('search-results');
     
     if(!query) return;
     status.innerText = "SEARCHING...";
 
     try {
-        const data = await jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=1`);
+        const data = await jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=15`);
         if(data.resultCount === 0) { 
-            alert("Album not found."); 
+            alert("No albums found."); 
             status.innerText = "NOT FOUND"; 
+            resultsDiv.classList.add('hidden');
             return; 
         }
+
+        renderDropdown(data.results);
+        status.innerText = "SELECT ALBUM";
+
+    } catch(e) { 
+        console.error(e); 
+        status.innerText = "ERROR"; 
+        alert("Error fetching data.");
+    }
+}
+
+function renderDropdown(albums) {
+    const resultsDiv = document.getElementById('search-results');
+    resultsDiv.innerHTML = '';
+    
+    albums.forEach(album => {
+        const div = document.createElement('div');
+        div.className = 'result-item';
+        div.onclick = () => selectAlbum(album); // Selection Logic
+
+        const art = album.artworkUrl100 || ''; // 100x100 is fine for thumbnail
+        const year = album.releaseDate ? new Date(album.releaseDate).getFullYear() : '';
         
-        const album = data.results[0];
+        div.innerHTML = `
+            <img class="result-thumb" src="${art}">
+            <div class="result-info">
+                <span class="result-title">${album.collectionName}</span>
+                <span class="result-artist">${album.artistName} (${year})</span>
+            </div>
+        `;
+        resultsDiv.appendChild(div);
+    });
+
+    resultsDiv.classList.remove('hidden');
+}
+
+async function selectAlbum(album) {
+    document.getElementById('search-results').classList.add('hidden');
+    const status = document.getElementById('status-text');
+    status.innerText = "LOADING DATA...";
+
+    try {
         currentArtUrl = album.artworkUrl100.replace('100x100bb', '1000x1000bb'); 
 
         // Update Images
@@ -99,11 +145,10 @@ async function searchAlbum() {
     } catch(e) { 
         console.error(e); 
         status.innerText = "ERROR"; 
-        alert("Error fetching data.");
+        alert("Error loading details.");
     }
 }
 
-// Design Logic
 function changeFont() {
     const val = document.getElementById('fontSelect').value;
     const strip = document.getElementById('project-strip');
@@ -156,24 +201,18 @@ function updateColor(hex) {
         document.getElementById('modeColor').checked = true;
         toggleBg('color');
     }
-    
     document.getElementById('solid-layer').style.backgroundColor = hex;
-    
     document.querySelectorAll('.spine-solid').forEach(el => {
         el.style.backgroundColor = hex;
         el.style.filter = "brightness(0.85)"; 
     });
-
-    // Auto-contrast text color
     const r = parseInt(hex.substr(1,2),16);
     const g = parseInt(hex.substr(3,2),16);
     const b = parseInt(hex.substr(5,2),16);
     const yiq = ((r*299)+(g*587)+(b*114))/1000;
     const color = (yiq >= 128) ? 'black' : 'white';
-    
     document.getElementById('tray-section').style.color = color;
     document.getElementById('back-content').style.textShadow = 'none';
-    
     const border = color === 'black' ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.2)';
     document.querySelectorAll('.spine').forEach(s => s.style.borderColor = border);
     document.querySelectorAll('.track').forEach(t => t.style.borderBottomColor = border);

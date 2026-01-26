@@ -15,38 +15,32 @@
         <span class="status" id="status-text">READY</span>
     </div>
 
-    <div class="control-row">
-        <input type="text" id="query" placeholder="Album Name" onkeydown="if(event.key==='Enter') searchAlbum()">
+    <div class="search-container">
+        <div class="control-row">
+            <input type="text" id="query" placeholder="Artist or Album Name..." autocomplete="off" onkeydown="if(event.key==='Enter') searchAlbum()">
+            <select id="fontSelect" onchange="changeFont()">
+                <option value="modern">Modern (Oswald)</option>
+                <option value="serif">Serif (Playfair)</option>
+                <option value="mono">Mono (Courier)</option>
+                <option value="marker">Handwritten</option>
+            </select>
+            <button onclick="searchAlbum()">Search</button>
+        </div>
         
-        <select id="fontSelect" onchange="changeFont()">
-            <option value="modern">Modern (Oswald/Roboto)</option>
-            <option value="serif">Classic Serif (Playfair)</option>
-            <option value="mono">Retro Mono (Courier)</option>
-            <option value="marker">Handwritten (Marker)</option>
-        </select>
-
-        <button onclick="searchAlbum()">Search</button>
+        <div id="search-results" class="hidden"></div>
     </div>
 
     <div class="settings">
         <div class="toggle-group">
             <span class="label-small">BACK:</span>
-            <label class="radio-label">
-                <input type="radio" name="bgMode" id="modeBlur" checked onclick="toggleBg('blur')"> <span>Blur</span>
-            </label>
-            <label class="radio-label">
-                <input type="radio" name="bgMode" id="modeColor" onclick="toggleBg('color')"> <span>Solid</span>
-            </label>
+            <label class="radio-label"><input type="radio" name="bgMode" id="modeBlur" checked onclick="toggleBg('blur')"> <span>Blur</span></label>
+            <label class="radio-label"><input type="radio" name="bgMode" id="modeColor" onclick="toggleBg('color')"> <span>Solid</span></label>
         </div>
 
         <div class="toggle-group">
             <span class="label-small">SPINE:</span>
-            <label class="radio-label">
-                <input type="radio" name="spineMode" id="spineArt" checked onclick="toggleSpine('art')"> <span>Art</span>
-            </label>
-            <label class="radio-label">
-                <input type="radio" name="spineMode" id="spineSolid" onclick="toggleSpine('solid')"> <span>Solid</span>
-            </label>
+            <label class="radio-label"><input type="radio" name="spineMode" id="spineArt" checked onclick="toggleSpine('art')"> <span>Art</span></label>
+            <label class="radio-label"><input type="radio" name="spineMode" id="spineSolid" onclick="toggleSpine('solid')"> <span>Solid</span></label>
         </div>
         
         <div class="color-wrapper">
@@ -55,7 +49,7 @@
     </div>
     
     <div class="print-tip">
-        ⚠ MOBILE USERS: Ensure "Landscape" & "Paper Size: A4" are selected in your printer options.
+        ⚠ MOBILE: Select "Landscape" & "Paper Size: A4" in printer options.
     </div>
 
     <button class="print-btn" onclick="window.print()">Print Project</button>
@@ -64,7 +58,6 @@
 <div id="preview-wrapper">
     <div id="sheet">
         <div id="project-strip">
-            
             <div class="global-bg" id="bg-layer"><img id="bg-img" src=""></div>
             <div class="solid-bg" id="solid-layer"></div>
 
@@ -80,7 +73,7 @@
                     <h2 id="artist-name">ARTIST NAME</h2>
                     <div id="tracklist"></div>
                     <div class="footer">
-                        <div class="legal">&copy; <span id="year">2026</span> <span id="label">Label</span>. Warning: All rights reserved. Unauthorized duplication is a violation of applicable laws.</div>
+                        <div class="legal">&copy; <span id="year">2026</span> <span id="label">Label</span>. Warning: All rights reserved.</div>
                         <div style="text-align:right;">
                             <div class="cd-logo">Compact Disc</div>
                             <div class="barcode">||| |||| || |||</div>
@@ -99,7 +92,6 @@
                 <img id="front-art" src="" style="display:none;">
                 <div id="placeholder">NO COVER</div>
             </div>
-
         </div>
     </div>
 </div>
