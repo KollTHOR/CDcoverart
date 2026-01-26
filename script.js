@@ -1,7 +1,7 @@
 let currentArtUrl = "";
-let allSearchResults = []; // Store all 200 results here
-let renderedCount = 0;     // Track how many we've shown
-const BATCH_SIZE = 20;     // How many to load per scroll
+let allSearchResults = []; 
+let renderedCount = 0;     
+const BATCH_SIZE = 20;     
 
 // JSONP Helper
 function jsonp(url) {
@@ -41,18 +41,15 @@ window.addEventListener('resize', scaleToFit);
 
 // --- SEARCH LOGIC ---
 
-// 1. Setup Scroll Listener on the Dropdown
 document.addEventListener('DOMContentLoaded', () => {
     const resultsDiv = document.getElementById('search-results');
     resultsDiv.addEventListener('scroll', () => {
-        // If scrolled to bottom (within 50px buffer)
         if (resultsDiv.scrollTop + resultsDiv.clientHeight >= resultsDiv.scrollHeight - 50) {
             renderNextBatch();
         }
     });
 });
 
-// 2. Click Outside to Close
 document.addEventListener('click', (e) => {
     const container = document.querySelector('.search-container');
     const results = document.getElementById('search-results');
@@ -67,31 +64,38 @@ async function searchAlbum() {
     const resultsDiv = document.getElementById('search-results');
     
     if(!query) return;
-    status.innerText = "SEARCHING...";
+    status.innerText = "SEARCHING ARTISTS & ALBUMS...";
 
-    // Reset State
     allSearchResults = [];
     renderedCount = 0;
     resultsDiv.scrollTop = 0;
 
     try {
-        // Fetch MAX (200) results
-        const data = await jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=200`);
+        /* FIX: We now use attribute=artistTerm to prioritize the artist name.
+           We keep entity=album to ensure we don't get individual song entries.
+        */
+        const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&attribute=artistTerm&limit=200`;
+        const data = await jsonp(url);
         
         if(data.resultCount === 0) { 
-            alert("No albums found."); 
-            status.innerText = "NOT FOUND"; 
-            resultsDiv.classList.add('hidden');
-            return; 
+            // Fallback: If no artist match, try a general album search
+            const fallbackData = await jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=200`);
+            if(fallbackData.resultCount === 0) {
+                alert("No albums found."); 
+                status.innerText = "NOT FOUND"; 
+                resultsDiv.classList.add('hidden');
+                return;
+            }
+            allSearchResults = fallbackData.results;
+        } else {
+            allSearchResults = data.results;
         }
 
-        // Store data globally and render first batch
-        allSearchResults = data.results;
-        resultsDiv.innerHTML = ''; // Clear old
-        renderNextBatch();         // Render first 20
+        resultsDiv.innerHTML = ''; 
+        renderNextBatch();         
         
         resultsDiv.classList.remove('hidden');
-        status.innerText = `FOUND ${data.resultCount} ALBUMS`;
+        status.innerText = `FOUND ${allSearchResults.length} RELEASES`;
 
     } catch(e) { 
         console.error(e); 
@@ -101,13 +105,11 @@ async function searchAlbum() {
 }
 
 function renderNextBatch() {
-    // If we've already rendered everything, stop.
     if (renderedCount >= allSearchResults.length) return;
 
     const resultsDiv = document.getElementById('search-results');
-    const fragment = document.createDocumentFragment(); // Efficient DOM insertion
+    const fragment = document.createDocumentFragment(); 
     
-    // Get next slice of albums
     const nextBatch = allSearchResults.slice(renderedCount, renderedCount + BATCH_SIZE);
 
     nextBatch.forEach(album => {
@@ -137,12 +139,11 @@ function renderNextBatch() {
 async function selectAlbum(album) {
     document.getElementById('search-results').classList.add('hidden');
     const status = document.getElementById('status-text');
-    status.innerText = "LOADING DATA...";
+    status.innerText = "LOADING TRACKLIST...";
 
     try {
         currentArtUrl = album.artworkUrl100.replace('100x100bb', '1000x1000bb'); 
 
-        // Update Images
         document.getElementById('bg-img').src = currentArtUrl;
         document.getElementById('front-art').src = currentArtUrl;
         document.getElementById('front-art').style.display = 'block';
@@ -151,7 +152,6 @@ async function selectAlbum(album) {
         document.getElementById('spine-bg-1').style.backgroundImage = `url(${currentArtUrl})`;
         document.getElementById('spine-bg-2').style.backgroundImage = `url(${currentArtUrl})`;
 
-        // Update Text
         document.getElementById('album-title').innerText = album.collectionName;
         document.getElementById('artist-name').innerText = album.artistName;
         document.getElementById('year').innerText = new Date(album.releaseDate).getFullYear();
@@ -161,7 +161,6 @@ async function selectAlbum(album) {
         document.getElementById('spine-1').innerText = sText;
         document.getElementById('spine-2').innerText = sText;
 
-        // Fetch Songs
         const tData = await jsonp(`https://itunes.apple.com/lookup?id=${album.collectionId}&entity=song`);
         const songs = tData.results.filter(x => x.wrapperType === 'track');
 
@@ -178,7 +177,7 @@ async function selectAlbum(album) {
             div.innerHTML = `<span class="t-id">${song.trackNumber}</span><span class="t-title">${song.trackName}</span><span class="t-time">${min}:${sec.padStart(2, '0')}</span>`;
             list.appendChild(div);
         });
-        status.innerText = "LOADED";
+        status.innerText = "DESIGN READY";
         status.style.color = "green";
 
     } catch(e) { 
@@ -248,7 +247,6 @@ function updateColor(hex) {
         el.style.filter = "brightness(0.85)"; 
     });
     
-    // Contrast check
     const r = parseInt(hex.substr(1,2),16);
     const g = parseInt(hex.substr(3,2),16);
     const b = parseInt(hex.substr(5,2),16);
