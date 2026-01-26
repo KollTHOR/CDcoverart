@@ -144,6 +144,10 @@ async function selectAlbum(album) {
     try {
         currentArtUrl = album.artworkUrl100.replace('100x100bb', '1000x1000bb'); 
 
+        // --- NEW: Set Document Title for File Saving ---
+        // This ensures the PDF filename is "Artist - Album.pdf"
+        document.title = `${album.artistName} - ${album.collectionName}`;
+
         document.getElementById('bg-img').src = currentArtUrl;
         document.getElementById('front-art').src = currentArtUrl;
         document.getElementById('front-art').style.display = 'block';
