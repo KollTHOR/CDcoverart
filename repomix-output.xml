@@ -1,0 +1,398 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+index.html
+script.js
+style.css
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="style.css">
+:root {
+    --height: 118mm;
+    --tray-width: 151mm;
+    --front-width: 120mm;
+    --spine-w: 6.5mm;
+    --sheet-w: 297mm;
+    --sheet-h: 210mm;
+}
+
+/* Ensure mm units are strictly followed */
+#sheet {
+    width: var(--sheet-w);
+    height: var(--sheet-h);
+}
+
+#project-strip {
+    width: calc(var(--tray-width) + var(--front-width));
+    height: var(--height);
+}
+
+/* Print Overrides */
+@media print {
+    @page { size: A4 landscape; margin: 0; }
+    html, body { 
+        background: white !important; 
+        margin: 0; padding: 0; 
+        width: 100%; height: 100%; 
+        overflow: hidden; 
+    }
+    #controls { display: none !important; }
+    #preview-wrapper { 
+        display: block !important; 
+        width: 100% !important; 
+        height: 100% !important; 
+        padding: 0 !important; margin: 0 !important; 
+        overflow: visible !important; 
+    }
+    #sheet { 
+        transform: none !important; 
+        margin: 0 !important; 
+        left: 0 !important; top: 0 !important; 
+        box-shadow: none !important; 
+        position: absolute;
+        page-break-inside: avoid; 
+        break-inside: avoid;
+    }
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+}
+</file>
+
+<file path="script.js">
+function cdApp() {
+    return {
+        query: '',
+        status: 'READY',
+        results: [],
+        allSearchResults: [],
+        renderedCount: 0,
+        BATCH_SIZE: 20,
+        
+        albumTitle: 'ALBUM TITLE',
+        artistName: 'ARTIST NAME',
+        year: '2026',
+        label: 'Label',
+        artUrl: '',
+        tracks: [],
+        spineText: '',
+        
+        scale: 1,
+        config: {
+            font: 'modern',
+            bgMode: 'blur',
+            spineMode: 'art',
+            accentColor: '#111111'
+        },
+
+        init() {
+            this.handleResize();
+            window.addEventListener('resize', () => this.handleResize());
+            this.$watch('config.accentColor', () => {
+                if (this.config.bgMode !== 'solid') {
+                    this.config.bgMode = 'solid';
+                }
+            });
+        },
+
+        handleResize() {
+            const A4_WIDTH_PX = 1123; 
+            const wrapperWidth = document.getElementById('preview-wrapper').clientWidth - 40; 
+            this.scale = Math.min(wrapperWidth / A4_WIDTH_PX, 1);
+        },
+
+        async searchAlbum() {
+            if (!this.query) return;
+            this.status = 'SEARCHING...';
+            this.results = [];
+            this.allSearchResults = [];
+            this.renderedCount = 0;
+
+            try {
+                const url = `https://itunes.apple.com/search?term=${encodeURIComponent(this.query)}&entity=album&attribute=artistTerm&limit=200`;
+                const data = await this.jsonp(url);
+                
+                if (data.resultCount === 0) {
+                    const fallback = await this.jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(this.query)}&entity=album&limit=200`);
+                    if (fallback.resultCount === 0) {
+                        this.status = 'NOT FOUND';
+                        return;
+                    }
+                    this.allSearchResults = fallback.results;
+                } else {
+                    this.allSearchResults = data.results;
+                }
+
+                this.renderNextBatch();
+                this.status = `FOUND ${this.allSearchResults.length} RELEASES`;
+            } catch (e) {
+                this.status = 'ERROR';
+            }
+        },
+
+        renderNextBatch() {
+            if (this.renderedCount >= this.allSearchResults.length) return;
+            const nextBatch = this.allSearchResults.slice(this.renderedCount, this.renderedCount + this.BATCH_SIZE);
+            this.results.push(...nextBatch);
+            this.renderedCount += nextBatch.length;
+        },
+
+        handleScroll(el) {
+            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 50) {
+                this.renderNextBatch();
+            }
+        },
+
+        async selectAlbum(album) {
+            this.results = [];
+            this.status = 'LOADING TRACKLIST...';
+            
+            this.artUrl = album.artworkUrl100.replace('100x100bb', '1000x1000bb');
+            this.albumTitle = album.collectionName;
+            this.artistName = album.artistName;
+            this.year = new Date(album.releaseDate).getFullYear();
+            this.label = album.copyright || "Official Release";
+            this.spineText = `${this.artistName} — ${this.albumTitle}`;
+            
+            const tData = await this.jsonp(`https://itunes.apple.com/lookup?id=${album.collectionId}&entity=song`);
+            this.tracks = tData.results.filter(x => x.wrapperType === 'track');
+            
+            this.status = 'DESIGN READY';
+        },
+
+        jsonp(url) {
+            return new Promise((resolve, reject) => {
+                const callbackName = 'jsonp_cb_' + Math.round(100000 * Math.random());
+                window[callbackName] = (data) => {
+                    delete window[callbackName];
+                    document.body.removeChild(script);
+                    resolve(data);
+                };
+                const script = document.createElement('script');
+                const separator = url.indexOf('?') >= 0 ? '&' : '?';
+                script.src = url + separator + 'callback=' + callbackName;
+                script.onerror = () => {
+                    delete window[callbackName];
+                    document.body.removeChild(script);
+                    reject(new Error('JSONP Failed'));
+                };
+                document.body.appendChild(script);
+            });
+        },
+
+        formatTime(ms) {
+            const min = Math.floor(ms / 60000);
+            const sec = ((ms % 60000) / 1000).toFixed(0);
+            return `${min}:${sec.padStart(2, '0')}`;
+        },
+
+        get currentFonts() {
+            const fonts = {
+                modern: { head: "'Oswald', sans-serif", body: "'Roboto Condensed', sans-serif" },
+                serif: { head: "'Playfair Display', serif", body: "'Playfair Display', serif" },
+                mono: { head: "'Courier Prime', monospace", body: "'Courier Prime', monospace" },
+                marker: { head: "'Permanent Marker', cursive", body: "'Roboto Condensed', sans-serif" }
+            };
+            return fonts[this.config.font];
+        },
+
+        get textColor() {
+            if (this.config.bgMode === 'blur') return 'white';
+            const hex = this.config.accentColor.replace('#', '');
+            const r = parseInt(hex.substr(0, 2), 16);
+            const g = parseInt(hex.substr(2, 2), 16);
+            const b = parseInt(hex.substr(4, 2), 16);
+            const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+            return yiq >= 128 ? 'black' : 'white';
+        },
+
+        get borderColor() {
+            return this.textColor === 'black' ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.2)';
+        }
+    };
+}
+</file>
+
+<file path="index.html">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title x-text="artistName + ' - ' + albumTitle">Jewel Case Designer Pro</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Roboto+Condensed:wght@300;400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Courier+Prime:wght@400;700&family=Permanent+Marker&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-[#f4f4f4] text-[#222] min-h-screen flex flex-col items-center" x-data="cdApp()">
+
+    <div id="controls" class="bg-white p-8 w-[75%] max-w-[900px] mt-[30px] border border-[#e0e0e0] shadow-[0_10px_30px_rgba(0,0,0,0.05)] rounded-md flex flex-col gap-5 z-[100] relative print:hidden">
+        <div class="flex justify-between items-center border-b-2 border-[#222] pb-4">
+            <h3 class="font-['Oswald'] uppercase text-2xl tracking-tight">Jewel Case Designer</h3>
+            <span class="text-xs font-bold text-gray-400 uppercase" x-text="status">READY</span>
+        </div>
+
+        <div class="relative w-full">
+            <div class="flex gap-4 flex-wrap">
+                <input type="text" x-model="query" @keydown.enter="searchAlbum" placeholder="Artist or Album Name..." class="p-4 flex-grow text-base border border-[#ccc] bg-[#fafafa] outline-none focus:border-black transition-all">
+                <select x-model="config.font" class="p-4 border border-[#ccc] bg-[#fafafa] outline-none cursor-pointer min-w-[180px]">
+                    <option value="modern">Modern (Oswald)</option>
+                    <option value="serif">Serif (Playfair)</option>
+                    <option value="mono">Mono (Courier)</option>
+                    <option value="marker">Handwritten</option>
+                </select>
+                <button @click="searchAlbum" class="p-4 bg-black text-white font-bold uppercase border-2 border-black hover:bg-white hover:text-black transition-all px-8">Search</button>
+            </div>
+            
+            <div id="search-results" 
+                 x-show="results.length > 0" 
+                 @click.away="results = []"
+                 @scroll="handleScroll($el)"
+                 class="absolute top-full left-0 w-full bg-white border border-[#ccc] border-top-0 max-h-[300px] overflow-y-auto z-[5000] shadow-[0_10px_20px_rgba(0,0,0,0.2)]">
+                <template x-for="album in results" :key="album.collectionId">
+                    <div @click="selectAlbum(album)" class="flex items-center gap-4 p-3 border-b border-[#eee] cursor-pointer hover:bg-[#f0f0f0] transition-colors">
+                        <img :src="album.artworkUrl100" class="w-[50px] h-[50px] object-cover rounded bg-[#eee]">
+                        <div class="flex flex-col justify-center">
+                            <span class="font-bold text-sm" x-text="album.collectionName"></span>
+                            <span class="text-xs text-gray-500" x-text="album.artistName + ' (' + new Date(album.releaseDate).getFullYear() + ')'"></span>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <div class="flex justify-between items-center pt-2 border-t border-[#eee] flex-wrap gap-5">
+            <div class="flex items-center gap-5">
+                <span class="text-xs font-bold text-gray-400 uppercase">Back:</span>
+                <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-gray-600">
+                    <input type="radio" value="blur" x-model="config.bgMode" class="accent-black scale-125"> <span>Blur</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-gray-600">
+                    <input type="radio" value="solid" x-model="config.bgMode" class="accent-black scale-125"> <span>Solid</span>
+                </label>
+            </div>
+
+            <div class="flex items-center gap-5">
+                <span class="text-xs font-bold text-gray-400 uppercase">Spine:</span>
+                <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-gray-600">
+                    <input type="radio" value="art" x-model="config.spineMode" class="accent-black scale-125"> <span>Art</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-gray-600">
+                    <input type="radio" value="solid" x-model="config.spineMode" class="accent-black scale-125"> <span>Solid</span>
+                </label>
+            </div>
+            
+            <div class="flex items-center gap-3 pl-5 border-l border-[#ddd]">
+                <input type="color" x-model="config.accentColor" class="w-10 h-10 border border-[#ccc] bg-white p-0.5 cursor-pointer">
+            </div>
+        </div>
+
+        <button @click="window.print()" class="w-full p-4 bg-black text-white font-bold uppercase border-2 border-black hover:bg-[#333] hover:border-[#333] transition-all">Print Project</button>
+    </div>
+
+    <div id="preview-wrapper" class="flex-grow w-full flex justify-center items-start py-10 overflow-hidden">
+        <div id="sheet" :style="`transform: scale(${scale})`" class="bg-white flex items-center justify-center relative shadow-[0_20px_50px_rgba(0,0,0,0.15)] origin-top shrink-0">
+            <div id="project-strip" :style="`--font-head: ${currentFonts.head}; --font-body: ${currentFonts.body}; color: ${textColor}`" class="flex relative outline-1 outline-dashed outline-[#ddd] overflow-hidden">
+                
+                <div class="absolute inset-0 z-0" x-show="config.bgMode === 'blur'">
+                    <img :src="artUrl" class="w-full h-full object-cover blur-[25px] brightness-[0.6] scale-110">
+                </div>
+                <div class="absolute inset-0 z-[1]" :style="`background-color: ${config.accentColor}`" x-show="config.bgMode === 'solid'"></div>
+
+                <div id="tray-section" class="flex relative z-10 h-full w-[151mm]">
+                    <div class="spine left w-[6.5mm] h-full flex shrink-0 items-center justify-center relative overflow-hidden [writing-mode:vertical-rl] border-x border-white/15">
+                        <div class="absolute inset-0 bg-cover bg-center blur-[8px] brightness-[0.5] scale-[1.4] z-[-1]" :style="`background-image: url(${artUrl})`" x-show="config.spineMode === 'art'"></div>
+                        <div class="absolute inset-0 z-[-1] opacity-[0.85]" :style="`background-color: ${config.accentColor}`" x-show="config.spineMode === 'solid'"></div>
+                        <span class="font-[family-name:var(--font-head)] text-[9px] uppercase tracking-[1.5px] whitespace-nowrap rotate-180" x-text="spineText"></span>
+                    </div>
+
+                    <div id="back-content" class="flex-grow p-[10mm_6mm] flex flex-col [text-shadow:0_1px_10px_rgba(0,0,0,0.5)]" :style="config.bgMode === 'solid' ? 'text-shadow: none' : ''">
+                        <h1 class="font-[family-name:var(--font-head)] text-[24pt] uppercase leading-[0.9] tracking-[-0.5px]" x-text="albumTitle"></h1>
+                        <h2 class="font-[family-name:var(--font-body)] text-[12pt] uppercase tracking-[3px] opacity-[0.85] mt-1 mb-[15px] font-light" x-text="artistName"></h2>
+                        
+                        <div id="tracklist" class="flex-grow flex flex-col flex-wrap content-start gap-x-5 gap-y-0.5 max-h-[70mm] text-[8.5pt]">
+                            <template x-for="track in tracks" :key="track.trackId">
+                                <div class="flex items-baseline border-b border-white/10 pb-0.5 mb-0.5" :class="tracks.length > 12 ? 'w-[48%]' : 'w-full'" :style="`border-color: ${borderColor}`">
+                                    <span class="font-bold opacity-60 w-[22px] text-[0.9em]" x-text="track.trackNumber"></span>
+                                    <span class="flex-grow whitespace-nowrap overflow-hidden text-ellipsis mr-2 font-normal tracking-[0.3px]" x-text="track.trackName"></span>
+                                    <span class="opacity-70 [font-variant-numeric:tabular-nums] text-[0.9em] font-light" x-text="formatTime(track.trackTimeMillis)"></span>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="footer mt-auto pt-2 flex justify-between items-end border-t border-white/20" :style="`border-color: ${borderColor}`">
+                            <div class="legal text-[5pt] opacity-50 w-[65%] text-justify leading-[1.2] uppercase" x-text="`© ${year} ${label}. Warning: All rights reserved. Unauthorized duplication is a violation of applicable laws.`"></div>
+                            <div class="text-right">
+                                <div class="font-black italic text-[10px]">Compact Disc</div>
+                                <div class="barcode bg-white text-black px-1.5 py-0.5 mt-0.5 text-[8px] font-bold font-mono h-3 flex items-center tracking-[2px]">||| |||| || |||</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="spine right w-[6.5mm] h-full flex shrink-0 items-center justify-center relative overflow-hidden [writing-mode:vertical-rl] border-x border-white/15">
+                        <div class="absolute inset-0 bg-cover bg-center blur-[8px] brightness-[0.5] scale-[1.4] z-[-1]" :style="`background-image: url(${artUrl})`" x-show="config.spineMode === 'art'"></div>
+                        <div class="absolute inset-0 z-[-1] opacity-[0.85]" :style="`background-color: ${config.accentColor}`" x-show="config.spineMode === 'solid'"></div>
+                        <span class="font-[family-name:var(--font-head)] text-[9px] uppercase tracking-[1.5px] whitespace-nowrap" x-text="spineText"></span>
+                    </div>
+                </div>
+
+                <div id="front-section" class="w-[120mm] h-full relative z-10 border-l border-dashed border-white/30 overflow-hidden">
+                    <img :src="artUrl" class="w-full h-full object-cover relative z-[2]" x-show="artUrl">
+                    <div id="placeholder" class="w-full h-full flex items-center justify-center bg-[#eee] text-[#bbb] font-bold tracking-widest" x-show="!artUrl">NO COVER</div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
+</file>
+
+</files>

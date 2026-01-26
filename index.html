@@ -3,99 +3,144 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Jewel Case Designer Pro</title>
-    <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Roboto+Condensed:wght@300;400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Courier+Prime:wght@400;700&family=Permanent+Marker&display=swap" rel="stylesheet">
-</head>
-<body>
-
-<div id="controls">
-    <div class="header">
-        <h3>Jewel Case Designer</h3>
-        <span class="status" id="status-text">READY</span>
-    </div>
-
-    <div class="search-container">
-        <div class="control-row">
-            <input type="text" id="query" placeholder="Artist or Album Name..." autocomplete="off" onkeydown="if(event.key==='Enter') searchAlbum()">
-            <select id="fontSelect" onchange="changeFont()">
-                <option value="modern">Modern (Oswald)</option>
-                <option value="serif">Serif (Playfair)</option>
-                <option value="mono">Mono (Courier)</option>
-                <option value="marker">Handwritten</option>
-            </select>
-            <button onclick="searchAlbum()">Search</button>
-        </div>
-        
-        <div id="search-results" class="hidden"></div>
-    </div>
-
-    <div class="settings">
-        <div class="toggle-group">
-            <span class="label-small">BACK:</span>
-            <label class="radio-label"><input type="radio" name="bgMode" id="modeBlur" checked onclick="toggleBg('blur')"> <span>Blur</span></label>
-            <label class="radio-label"><input type="radio" name="bgMode" id="modeColor" onclick="toggleBg('color')"> <span>Solid</span></label>
-        </div>
-
-        <div class="toggle-group">
-            <span class="label-small">SPINE:</span>
-            <label class="radio-label"><input type="radio" name="spineMode" id="spineArt" checked onclick="toggleSpine('art')"> <span>Art</span></label>
-            <label class="radio-label"><input type="radio" name="spineMode" id="spineSolid" onclick="toggleSpine('solid')"> <span>Solid</span></label>
-        </div>
-        
-        <div class="color-wrapper">
-            <input type="color" id="picker" value="#111111" oninput="updateColor(this.value)">
-        </div>
-    </div>
+    <title x-text="artistName + ' - ' + albumTitle">Jewel Case Designer Pro</title>
     
-    <div class="print-tip">
-        ⚠ MOBILE: Select "Landscape" & "Paper Size: A4" in printer options.
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Roboto+Condensed:wght@300;400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Courier+Prime:wght@400;700&family=Permanent+Marker&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-[#f4f4f4] text-[#222] min-h-screen flex flex-col items-center" x-data="cdApp()">
+
+    <div id="controls" class="bg-white p-8 w-[75%] max-w-[900px] mt-[30px] border border-[#e0e0e0] shadow-[0_10px_30px_rgba(0,0,0,0.05)] rounded-md flex flex-col gap-5 z-[100] relative print:hidden">
+        <div class="flex justify-between items-center border-b-2 border-[#222] pb-4">
+            <h3 class="font-['Oswald'] uppercase text-2xl tracking-tight">Jewel Case Designer</h3>
+            <span class="text-xs font-bold text-gray-400 uppercase" x-text="status">READY</span>
+        </div>
+
+        <div class="relative w-full">
+            <div class="flex gap-4 flex-wrap">
+                <input type="text" x-model="query" @keydown.enter="searchAlbum" placeholder="Artist or Album Name..." class="p-4 flex-grow text-base border border-[#ccc] bg-[#fafafa] outline-none focus:border-black transition-all">
+                <select x-model="config.font" class="p-4 border border-[#ccc] bg-[#fafafa] outline-none cursor-pointer min-w-[180px]">
+                    <option value="modern">Modern (Oswald)</option>
+                    <option value="serif">Serif (Playfair)</option>
+                    <option value="mono">Mono (Courier)</option>
+                    <option value="marker">Handwritten</option>
+                </select>
+                <button @click="searchAlbum" class="p-4 bg-black text-white font-bold uppercase border-2 border-black hover:bg-white hover:text-black transition-all px-8">Search</button>
+            </div>
+            
+            <div id="search-results" x-show="showResults" @click.away="showResults = false" class="absolute top-full left-0 w-full bg-white border border-[#ccc] border-top-0 max-h-[400px] flex flex-col z-[5000] shadow-xl">
+                <div class="p-2 bg-gray-100 border-b">
+                    <input type="text" x-model="filterQuery" @input="applyFilter" placeholder="Filter these 200 results..." class="w-full p-2 text-sm border border-gray-300 rounded outline-none focus:border-black">
+                </div>
+                <div class="overflow-y-auto flex-grow" @scroll="handleScroll($el)">
+                    <template x-for="album in results" :key="album.collectionId">
+                        <div @click="selectAlbum(album)" class="flex items-center gap-4 p-3 border-b border-[#eee] cursor-pointer hover:bg-[#f0f0f0] transition-colors">
+                            <img :src="album.artworkUrl100" class="w-[50px] h-[50px] object-cover rounded bg-[#eee]">
+                            <div class="flex flex-col justify-center">
+                                <span class="font-bold text-sm" x-text="album.collectionName"></span>
+                                <span class="text-xs text-gray-500" x-text="album.artistName"></span>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex justify-between items-center pt-2 border-t border-[#eee] flex-wrap gap-5">
+            <div class="flex items-center gap-5">
+                <span class="text-xs font-bold text-gray-400 uppercase">Back:</span>
+                <label class="radio-label"><input type="radio" value="blur" x-model="config.bgMode" class="accent-black scale-125"> <span>Blur</span></label>
+                <label class="radio-label"><input type="radio" value="solid" x-model="config.bgMode" class="accent-black scale-125"> <span>Solid</span></label>
+            </div>
+
+            <div class="flex items-center gap-5 border-l border-[#ddd] pl-5">
+                <span class="text-xs font-bold text-gray-400 uppercase">Spine:</span>
+                <label class="radio-label"><input type="radio" value="art" x-model="config.spineMode" class="accent-black scale-125"> <span>Art</span></label>
+                <label class="radio-label"><input type="radio" value="solid" x-model="config.spineMode" class="accent-black scale-125"> <span>Solid</span></label>
+            </div>
+            
+            <div class="flex items-center gap-3 pl-5 border-l border-[#ddd]">
+                <input type="color" x-model="config.accentColor" class="w-10 h-10 border border-[#ccc] bg-white p-0.5 cursor-pointer">
+            </div>
+        </div>
+
+        <button @click="window.print()" class="w-full p-4 bg-black text-white font-bold uppercase border-2 border-black hover:bg-[#333] transition-all">Print Project (A4)</button>
     </div>
 
-    <button class="print-btn" onclick="window.print()">Print Project</button>
-</div>
-
-<div id="preview-wrapper">
-    <div id="sheet">
-        <div id="project-strip">
-            <div class="global-bg" id="bg-layer"><img id="bg-img" src=""></div>
-            <div class="solid-bg" id="solid-layer"></div>
-
-            <div id="tray-section">
-                <div class="spine left">
-                    <div class="spine-bg" id="spine-bg-1"></div>
-                    <div class="spine-solid"></div>
-                    <div class="spine-text" id="spine-1"></div>
+    <div id="preview-wrapper" class="flex-grow w-full flex justify-center items-start py-10 overflow-hidden">
+        <div id="sheet" :style="`transform: scale(${scale})`">
+            <div id="project-strip" :style="`--font-head: ${currentFonts.head}; --font-body: ${currentFonts.body}; color: ${textColor}`">
+                
+                <div class="global-bg" x-show="config.bgMode === 'blur'">
+                    <img :src="artUrl" class="w-full h-full object-cover">
                 </div>
+                <div class="solid-bg" :style="`background-color: ${config.accentColor}; display: block; z-index: 1;`" x-show="config.bgMode === 'solid'"></div>
 
-                <div id="back-content">
-                    <h1 id="album-title">ALBUM TITLE</h1>
-                    <h2 id="artist-name">ARTIST NAME</h2>
-                    <div id="tracklist"></div>
-                    <div class="footer">
-                        <div class="legal">&copy; <span id="year">2026</span> <span id="label">Label</span>. Warning: All rights reserved.</div>
-                        <div style="text-align:right;">
-                            <div class="cd-logo">Compact Disc</div>
-                            <div class="barcode">||| |||| || |||</div>
+                <div id="tray-section">
+                    <div class="spine left">
+                        <div class="spine-bg" :style="`background-image: url(${artUrl})`" x-show="config.spineMode === 'art'"></div>
+                        <div class="spine-solid" :style="`background-color: ${config.accentColor}; display: block;`" x-show="config.spineMode === 'solid'"></div>
+                        <div class="spine-text" x-text="spineText"></div>
+                    </div>
+
+                    <div id="back-content">
+                        <div class="flex justify-between items-start w-full mb-4">
+                            <div class="flex-grow">
+                                <h1 x-text="albumTitle"></h1>
+                                <h2 x-text="artistName"></h2>
+                            </div>
+                            
+                            <div class="flex flex-col items-center gap-1 shrink-0 ml-4">
+                                <template x-if="qrLoading">
+                                    <div class="w-6 h-6 border-2 border-current border-t-transparent animate-spin rounded-full opacity-30"></div>
+                                </template>
+                                <img x-show="!qrLoading && qrUrl" :src="qrUrl" class="w-[18mm] h-[18mm] rounded-sm bg-white p-1" :class="textColor === 'black' ? '' : 'invert'">
+                                <span x-show="qrUrl" class="text-[4pt] uppercase tracking-widest font-bold opacity-60">Scan to Stream</span>
+                            </div>
+                        </div>
+                        
+                        <div id="tracklist">
+                            <template x-for="track in tracks" :key="track.trackId">
+                                <div class="track" :class="tracks.length > 12 ? 'two-col' : ''" :style="`border-bottom: 1px solid ${borderColor}`">
+                                    <span class="t-id" x-text="track.trackNumber"></span>
+                                    <span class="t-title" x-text="track.trackName"></span>
+                                    <span class="t-time" x-text="formatTime(track.trackTimeMillis)"></span>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="footer">
+                            <div class="legal" x-text="`© ${year} ${label}. All rights reserved.`"></div>
+                            <div class="text-right">
+                                <div class="cd-logo">Compact Disc</div>
+                                <div class="barcode">||| |||| || |||</div>
+                                <svg class="hidden" x-init="$watch('albumId', () => { if(albumId !== '0000000') JsBarcode($el, albumId, {height: 15, displayValue: false, margin: 0}) })"></svg>
+                            </div>
                         </div>
                     </div>
-                </div>
-                
-                <div class="spine right">
-                    <div class="spine-bg" id="spine-bg-2"></div>
-                    <div class="spine-solid"></div>
-                    <div class="spine-text" id="spine-2"></div>
-                </div>
-            </div>
 
-            <div id="front-section">
-                <img id="front-art" src="" style="display:none;">
-                <div id="placeholder">NO COVER</div>
+                    <div class="spine right">
+                        <div class="spine-bg" :style="`background-image: url(${artUrl})`" x-show="config.spineMode === 'art'"></div>
+                        <div class="spine-solid" :style="`background-color: ${config.accentColor}; display: block;`" x-show="config.spineMode === 'solid'"></div>
+                        <div class="spine-text" x-text="spineText"></div>
+                    </div>
+                </div>
+
+                <div id="front-section">
+                    <img :src="artUrl" x-show="artUrl">
+                    <div id="placeholder" x-show="!artUrl">NO COVER</div>
+                </div>
             </div>
         </div>
     </div>
-</div>
 
-<script src="script.js"></script>
+    <script src="script.js"></script>
 </body>
 </html>
