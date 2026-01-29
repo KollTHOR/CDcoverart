@@ -26,17 +26,35 @@ function cdApp() {
     },
     handleResize() {
       const wrapper = document.getElementById("preview-wrapper");
-      this.scale = Math.min((wrapper.clientWidth - 40) / 1123, 1);
+      // Check if wrapper exists to prevent errors on initial load if DOM isn't ready
+      if (wrapper) {
+        this.scale = Math.min((wrapper.clientWidth - 40) / 1123, 1);
+      }
     },
     async searchAlbum() {
       if (!this.query) return;
       this.status = "SEARCHING...";
-      const data = await this.jsonp(
-        `https://itunes.apple.com/search?term=${encodeURIComponent(this.query)}&entity=album&limit=20`,
-      );
-      this.results = data.results;
-      this.showResults = true;
-      this.status = "RESULTS LOADED";
+
+      try {
+        // Updated: Call local Vercel API instead of JSONP
+        const params = new URLSearchParams({
+          endpoint: "search",
+          term: this.query,
+          entity: "album",
+          limit: "20",
+        });
+
+        const res = await fetch(`/api/itunes?${params.toString()}`);
+        if (!res.ok) throw new Error("Search failed");
+
+        const data = await res.json();
+        this.results = data.results;
+        this.showResults = true;
+        this.status = "RESULTS LOADED";
+      } catch (e) {
+        console.error(e);
+        this.status = "ERROR";
+      }
     },
     async selectAlbum(album) {
       this.showResults = false;
@@ -46,26 +64,28 @@ function cdApp() {
       this.year = new Date(album.releaseDate).getFullYear();
       this.label = album.copyright || "Official Release";
       this.spineText = `${this.artistName} — ${this.albumTitle}`;
-      const tData = await this.jsonp(
-        `https://itunes.apple.com/lookup?id=${album.collectionId}&entity=song`,
-      );
-      this.tracks = tData.results.filter((x) => x.wrapperType === "track");
-      this.qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(album.collectionViewUrl)}`;
-      document.title = `${this.artistName} - ${this.albumTitle}`;
-      this.status = "READY";
+
+      try {
+        // Updated: Call local Vercel API instead of JSONP
+        const params = new URLSearchParams({
+          endpoint: "lookup",
+          id: album.collectionId,
+          entity: "song",
+        });
+
+        const res = await fetch(`/api/itunes?${params.toString()}`);
+        const tData = await res.json();
+
+        this.tracks = tData.results.filter((x) => x.wrapperType === "track");
+        this.qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(album.collectionViewUrl)}`;
+        document.title = `${this.artistName} - ${this.albumTitle}`;
+        this.status = "READY";
+      } catch (e) {
+        console.error(e);
+        this.status = "ERROR LOADING TRACKS";
+      }
     },
-    jsonp(url) {
-      return new Promise((resolve) => {
-        const cb = "jsonp_" + Math.random().toString(36).substr(2, 9);
-        window[cb] = (data) => {
-          delete window[cb];
-          resolve(data);
-        };
-        const s = document.createElement("script");
-        s.src = `${url}&callback=${cb}`;
-        document.body.appendChild(s);
-      });
-    },
+    // jsonp function removed as it is no longer needed
     formatTime(ms) {
       const m = Math.floor(ms / 60000),
         s = Math.floor((ms % 60000) / 1000);
